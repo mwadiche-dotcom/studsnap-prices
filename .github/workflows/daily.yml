@@ -1,0 +1,34 @@
+name: Daily price list
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: prices
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node test.mjs
+      - run: node build.mjs
+        env:
+          BRICKOWL_KEY: ${{ secrets.BRICKOWL_KEY }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+      # GitHub switches daily runs off after 60 quiet days; switching it on again restarts that count.
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
